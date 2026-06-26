@@ -17,10 +17,10 @@ A production-ready backend API for the IntelliLearn AI-powered learning platform
 ## Tech Stack
 
 - **Framework**: FastAPI (Python)
-- **Database**: MongoDB with Motor (async)
-- **Cache**: Redis
-- **AI**: OpenAI API (GPT-4)
-- **Authentication**: JWT tokens
+- **Database**: Firebase Firestore
+- **Cache**: Redis (optional)
+- **AI**: Groq (primary), OpenAI (fallback)
+- **Authentication**: JWT tokens + Firebase Google login
 - **File Storage**: Local filesystem (configurable)
 - **Validation**: Pydantic models
 
@@ -31,7 +31,7 @@ intellilearn-backend/
 ├── app/
 │   ├── core/                 # Core configuration and utilities
 │   │   ├── config.py        # Application settings
-│   │   ├── database.py      # MongoDB connection
+│   │   ├── database.py      # Firestore connection
 │   │   ├── redis.py         # Redis connection
 │   │   └── security.py      # JWT and security utilities
 │   ├── models/              # Pydantic data models
@@ -75,10 +75,11 @@ intellilearn-backend/
 
 ### Prerequisites
 
-- Python 3.8+
-- MongoDB
-- Redis (optional but recommended)
-- OpenAI API key
+- Python 3.12+
+- Firebase project with Firestore enabled
+- Firebase service account JSON
+- Redis (optional)
+- Groq and/or OpenAI API key
 
 ### Setup
 
@@ -108,30 +109,22 @@ intellilearn-backend/
    cp .env.example .env
    ```
 
-   Edit `.env` with your configuration:
+   Edit `.env` with your configuration (see `.env.example` for the full list):
    ```env
-   # Database
-   MONGODB_URI=mongodb://localhost:27017/intellilearn
+   FIREBASE_PROJECT_ID=your-firebase-project-id
+   FIREBASE_CREDENTIALS_PATH=./firebase-service-account.json
    REDIS_URL=redis://localhost:6379
-   
-   # JWT
+
    SECRET_KEY=your-super-secret-jwt-key-change-this-in-production
-   ACCESS_TOKEN_EXPIRE_MINUTES=30
-   
-   # OpenAI
+   GROQ_API_KEY=your-groq-api-key-here
    OPENAI_API_KEY=your-openai-api-key-here
-   
-   # Application
+
    DEBUG=True
    ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
    ```
 
-5. **Start MongoDB and Redis**
+5. **Start Redis (optional)**
    ```bash
-   # MongoDB
-   mongod
-   
-   # Redis (optional)
    redis-server
    ```
 
@@ -238,16 +231,18 @@ All API responses follow a consistent format:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/intellilearn` |
+| `FIREBASE_PROJECT_ID` | Firebase project ID | Required |
+| `FIREBASE_CREDENTIALS_PATH` | Path to service account JSON | Required (or use `FIREBASE_CREDENTIALS_JSON`) |
 | `REDIS_URL` | Redis connection string | `redis://localhost:6379` |
 | `SECRET_KEY` | JWT secret key | Required |
-| `OPENAI_API_KEY` | OpenAI API key | Required |
+| `GROQ_API_KEY` | Groq API key | Recommended |
+| `OPENAI_API_KEY` | OpenAI API key | Optional fallback |
 | `DEBUG` | Debug mode | `True` |
 | `ALLOWED_ORIGINS` | CORS allowed origins | `http://localhost:5173` |
 
-## Database Schema
+## Firestore Collections
 
-### Users Collection
+### Users
 ```javascript
 {
   _id: string,
@@ -262,7 +257,7 @@ All API responses follow a consistent format:
 }
 ```
 
-### Chat Sessions Collection
+### Chat Sessions
 ```javascript
 {
   _id: string,
@@ -276,7 +271,7 @@ All API responses follow a consistent format:
 }
 ```
 
-### Notes Collection
+### Notes
 ```javascript
 {
   _id: string,
@@ -300,7 +295,7 @@ All API responses follow a consistent format:
 - Input validation
 - CORS protection
 - Error message sanitization
-- SQL injection prevention (NoSQL injection protection)
+- Input sanitization
 
 ## Monitoring and Logging
 
@@ -312,29 +307,17 @@ All API responses follow a consistent format:
 
 ## Deployment
 
-### Docker (Recommended)
+Run with Uvicorn in production:
 
-Create a `Dockerfile`:
-```dockerfile
-FROM python:3.9-slim
-
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install -r requirements.txt
-
-COPY . .
-EXPOSE 8000
-
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```bash
+uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
 ```
-
-### Environment Variables for Production
 
 Set these in your production environment:
 - `DEBUG=False`
 - `SECRET_KEY` (strong, randomly generated)
-- `MONGODB_URI` (production database)
-- `REDIS_URL` (production Redis)
+- `FIREBASE_PROJECT_ID` and Firebase credentials
+- `REDIS_URL` (production Redis, optional)
 - `ALLOWED_ORIGINS` (your frontend domain)
 
 ## Contributing
